@@ -1,4 +1,4 @@
-# RMX-Stamina — v1.5.9
+# RMX-Stamina — v1.7.1
 
 A configurable stamina system for Longshot, with a segmented HUD bar, action costs, continuous drains, exhaustion handling, Poe Boost, and Agony Stone Reward Boost.
 
@@ -17,6 +17,10 @@ A configurable stamina system for Longshot, with a segmented HUD bar, action cos
 
 For manual installation, extract the ZIP and copy the `local~rmx-stamina` folder into the launcher's mods folder.
 
+### Sounds
+
+This repository does not include the game's sound files (`sounds/*.wav`), because they belong to the game. To use the audio alerts, copy the `sounds` folder into the mod folder next to `mod.toml`.
+
 ## Features
 
 - 16-segment stamina bar, scaling from 8 to 16 segments with Gold Skulltulas.
@@ -34,6 +38,12 @@ For manual installation, extract the ZIP and copy the `local~rmx-stamina` folder
 - Agony Stone Reward Boost grants infinite stamina while the stone is equipped. Detection supports child and adult Link.
 - Before obtaining the Agony Stone, the 20-Skulltula and 100-Skulltula rewards are temporarily swapped; the temporary rules are removed after the stone is obtained.
 - Audio and visual alerts for low stamina and exhaustion.
+- Climbing: costs 1 segment per second while moving on a wall; a wall jump costs the same as a normal jump. Without stamina, climbing slows down for 2 seconds and then releases the wall automatically (B).
+- Hylian Shield (crouched guard): costs 1 segment per block. The common shield block keeps its own cost.
+- Sprint (optional, off by default): after a roll followed by fast running, sprint costs stamina per second only while an enemy is within the configured range. The bar blinks in the bar color while sprint is charging.
+- Attacks without a charge (spin and reverse attacks): cost 3 segments when not preceded by a sword charge.
+- Bow and slingshot: aiming while moving does not spend stamina unless the bow is drawn.
+- All of the above costs are configurable in the Longshot F1 settings and included in the balance presets.
 
 ## Settings
 

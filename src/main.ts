@@ -242,10 +242,10 @@ let fatigueWait = 0;
 function loadOrNull(path: string): ReturnType<typeof load> | null {
   try { return load(path); } catch (_e) { return null; }
 }
-const heartSound = loadOrNull("sounds/SE_Sys_HeartReduce00.wav");                 // critico (entrada) e fim do Poe
-const exhaustSound = loadOrNull("sounds/SE_Pl_CursedEnd00.wav");                  // entrada na exaustao
-const recoverSound = loadOrNull("sounds/SE_Sys_Heart_Durability_Up_00.wav");       // saida da exaustao
-const poeStartSound = loadOrNull("sounds/magic_recover.wav");                     // inicio do Poe (SE_Pl_MagicRecoverEffect00)
+const heartSound = loadOrNull("sounds/critical_alarm.wav");                 // critico (entrada) e fim do Poe
+const exhaustSound = loadOrNull("sounds/exhaust.wav");                  // entrada na exaustao
+const recoverSound = loadOrNull("sounds/full_stamina.wav");       // saida da exaustao (estamina cheia)
+const poeStartSound = loadOrNull("sounds/poe_boost.wav");                     // inicio do Poe
 
 // Le as configuracoes do F1 (aba do mod no Mods tab). Valor ausente mantem o padrao de stamina.ts.
 function num(id: string, fallback: number): number {

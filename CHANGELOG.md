@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.3
+- Sons novos (sem copyright): exaustão, alarme crítico, Poe e estamina cheia (WAV, formato exigido pela API de áudio).
+- Alarme crítico igualado ao volume do estamina cheio; exaustão +1 dB.
+
+## 1.7.2
+- Troca dos sons do jogo pelos sons novos nos eventos de crítico, exaustão, saída da exaustão e início do Poe.
+
 ## 1.7.1
 - Opções de custo novas (escalada, escudo hylian, giro sem carregamento, sprint) integradas aos presets do F1.
 

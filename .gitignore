@@ -1,3 +1,3 @@
-# Sons do jogo (não versionados)
-sounds/
-*.wav
+# Sons do jogo: não versionados (pertencem ao jogo)
+sounds/SE_*.wav
+sounds/magic_recover.wav
