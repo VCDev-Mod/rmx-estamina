@@ -1,5 +1,5 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
-id = "roeedx/rmx-stamina"
+id = "VCDev-Mod/rmx-stamina"
 name = "RMX-Stamina"
 version = "1.7.5"
 description = "A configurable 16-segment stamina HUD with Poe and equipment boosts, conditional Gold Skulltula reward swapping, and held-object stamina tracking."
@@ -207,7 +207,6 @@ default = 1
 min = 0
 max = 16
 step = 0.5
-
 
 [[settings]]
 id = "cost_boomerang"
