@@ -1,0 +1,324 @@
+#:schema https://longshot.magicbean.dev/schemas/mod.schema.json
+id = "local/rmx-stamina"
+name = "RMX-Stamina"
+version = "1.7.1"
+description = "A configurable 16-segment stamina HUD with Poe and equipment boosts, conditional Gold Skulltula reward swapping, and held-object stamina tracking."
+author = "RMX-Stamina"
+api = "0.1"
+runtime = "js"
+entry = "src/main.ts"
+permissions = ["ui.hud", "state.read", "state.write", "storage", "actors.read", "actors.animate", "audio", "input.write", "items.read"]
+multiplayer = "all"
+
+[game]
+builds = ["*"]
+
+[[settings]]
+id = "pos_adjust_x"
+type = "number"
+label = "Display: Fine Position X (px)"
+help = "Moves the bar horizontally in pixels. Positive = right, negative = left. No artificial offset limit; large values can move the bar off-screen."
+default = 0
+step = 1
+
+[[settings]]
+id = "pos_adjust_y"
+type = "number"
+label = "Display: Fine Position Y (px)"
+help = "Moves the bar vertically in pixels. Positive = down, negative = up. No artificial offset limit; large values can move the bar off-screen."
+default = 0
+step = 1
+
+[[settings]]
+id = "show_seconds"
+type = "number"
+label = "Display: Screen Time (s)"
+help = "How long the bar stays on screen without use before hiding (when Hide When Idle is on)."
+default = 3
+min = 0.5
+max = 30
+step = 0.5
+
+[[settings]]
+id = "hide_idle"
+type = "toggle"
+label = "Display: Hide When Idle"
+help = "Hides the bar after a while without use (see Screen Time)."
+default = false
+
+[[settings]]
+id = "hide_always"
+type = "toggle"
+label = "Display: Always Hide Stamina"
+help = "Keeps the stamina bar hidden at all times, including during boosts, exhaustion and activity. Overrides Hide When Idle."
+default = false
+
+[[settings]]
+id = "display_mode"
+type = "choice"
+label = "Appearance: Stamina Style"
+help = "Normal: the segmented bar, as it is now. Simplified: one single bar without segments, keeping the same highlight and shadow."
+options = ["Normal", "Simplified"]
+default = 0
+
+[[settings]]
+id = "color_preset"
+type = "choice"
+label = "Appearance: Stamina Color"
+help = "Yellow (#ffd45e), Blue (#91d7ff), Red (#f07d82) or Custom, which uses the Custom Color below."
+options = ["Yellow", "Blue", "Red", "Custom"]
+default = 0
+
+[[settings]]
+id = "color_hex"
+type = "text"
+label = "Appearance: Custom Color"
+help = "Format #RRGGBB. Used when Stamina Color is Custom. An invalid value falls back to Yellow."
+default = "#ffd45e"
+
+[[settings]]
+id = "agony_boost_enabled"
+type = "toggle"
+label = "Reward Boost"
+help = "When enabled, the stamina boost activates while the required equipment is active."
+default = true
+
+[[settings]]
+id = "boost_color_custom"
+type = "toggle"
+label = "Appearance: Use Custom Boost Color"
+help = "Off uses the default violet (#8838ff) for Poe Boost and Reward Boost. Turn on to use the HEX color below."
+default = false
+
+[[settings]]
+id = "boost_hex"
+type = "text"
+label = "Appearance: Custom Boost Color"
+help = "Format #RRGGBB. Applied to both boost effects only when Use Custom Boost Color is enabled. Invalid values fall back to #8838ff."
+default = "#8838ff"
+
+[[settings]]
+id = "balance_preset"
+type = "choice"
+label = "Balance: Preset"
+help = "Violent, Defensive, Balanced (default) or Custom. Choosing a preset loads its values; changing any value below switches to Custom."
+options = ["Violent", "Defensive", "Balanced", "Custom"]
+default = 2
+
+[[settings]]
+id = "regen_seconds"
+type = "number"
+label = "Regen: Seconds to Fill"
+help = "Time for the bar to regenerate from zero to full. 6 = 16 segments in 6 s."
+default = 6
+min = 1
+max = 30
+step = 0.5
+
+[[settings]]
+id = "regen_delay"
+type = "number"
+label = "Regen: Delay (s)"
+help = "Seconds without spending stamina before the bar starts to regenerate."
+default = 1.5
+min = 0
+max = 5
+step = 0.1
+
+[[settings]]
+id = "cooldown"
+type = "number"
+label = "Cooldown per Action (s)"
+help = "Dodge, jump, block and charge only spend again after this time. Attack spends on every hit."
+default = 1.2
+min = 0
+max = 5
+step = 0.1
+
+[[settings]]
+id = "cost_dodge"
+type = "number"
+label = "Cost: Dodge"
+help = "Roll, backflip and side step (segments)."
+default = 2
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_attack"
+type = "number"
+label = "Cost: Attack"
+help = "Basic attack (segments)."
+default = 2
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_jump"
+type = "number"
+label = "Cost: Jump"
+help = "Jump (segments)."
+default = 2
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_block"
+type = "number"
+label = "Cost: Block"
+help = "Blocking a hit (segments). Holding the guard costs nothing."
+default = 2
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_jump_attack"
+type = "number"
+label = "Cost: Jump Attack"
+help = "Jump attack (segments). The jump already paid is refunded."
+default = 3
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_charge"
+type = "number"
+label = "Cost: Charge Attack"
+help = "Charging an attack (segments)."
+default = 4
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_charge_hold"
+type = "number"
+label = "Cost: Hold Charge (per second)"
+help = "After charging, each second with the button held costs this much (segments)."
+default = 1
+min = 0
+max = 16
+step = 0.5
+
+
+[[settings]]
+id = "cost_boomerang"
+type = "number"
+label = "Cost: Boomerang Throw"
+help = "Boomerang launch (segments)."
+default = 2
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_hookshot"
+type = "number"
+label = "Cost: Hookshot"
+help = "Hookshot launch (segments)."
+default = 2
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_lift_start"
+type = "number"
+label = "Cost: Lift Object"
+help = "Initial cost when lifting an object (segments). The continuous hold drain uses Cost: Hold Charge."
+default = 1
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_lift_throw"
+type = "number"
+label = "Cost: Throw Object"
+help = "Cost when throwing a lifted object (segments)."
+default = 1
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_hammer_vertical"
+type = "number"
+label = "Cost: Hammer Vertical"
+help = "Vertical hammer hit (segments)."
+default = 4
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_hammer_horizontal"
+type = "number"
+label = "Cost: Hammer Horizontal"
+help = "Horizontal hammer hit (segments)."
+default = 3
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_climb"
+type = "number"
+label = "Cost: Climb (per second moving)"
+help = "Stamina spent per second while moving on a wall. Standing still costs nothing. Jumping on the wall costs the same as a normal jump."
+default = 1
+min = 0
+max = 16
+step = 0.5
+
+[[settings]]
+id = "cost_hylian_guard"
+type = "number"
+label = "Cost: Hylian Shield Block"
+help = "Segments spent per block with the Hylian Shield (crouched guard). The common block keeps its own cost."
+default = 1
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "cost_attack_no_charge"
+type = "number"
+label = "Cost: Attack Without Charge"
+help = "Segments for a spin or reverse attack (ChargeAttack / ChargeAttackReverse) that was not preceded by a charge."
+default = 3
+min = 0
+max = 16
+step = 1
+
+[[settings]]
+id = "sprint_cost_enabled"
+type = "toggle"
+label = "Cost: Sprint"
+help = "When on, running at sprint speed spends stamina continuously. Off by default."
+default = false
+
+[[settings]]
+id = "cost_sprint"
+type = "number"
+label = "Cost: Sprint (per second)"
+help = "Stamina spent per second while sprinting, when Cost: Sprint is on (segments)."
+default = 1
+min = 0
+max = 16
+step = 0.5
+
+[[settings]]
+id = "sprint_enemy_range"
+type = "number"
+label = "Sprint: Enemy Range (m)"
+help = "Sprint only spends stamina when an enemy is within this distance of Link (metres)."
+default = 8
+min = 1
+max = 40
+step = 1
