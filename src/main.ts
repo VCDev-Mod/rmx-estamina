@@ -17,6 +17,8 @@ const screenFn: (() => Screen | null) | undefined =
 
 import { state as gameState } from "longshot/game";
 import { state as playerState } from "longshot/player";
+
+type PlayerSnapshot = ReturnType<typeof playerState>;
 import { list, info, animation, animSlots, removed as actorRemoved, died as actorDied, setAnimationRules, play as playAnim } from "longshot/actors";
 import { profile } from "longshot/storage";
 import { load, play } from "longshot/audio";
@@ -280,8 +282,8 @@ const view = {
 };
 
 // Link's speed (m/s): horizontal and total. null if the API does not provide velocity.
-function linkSpeed(): { horiz: number; total: number } | null {
-  const v = playerState()?.velocity;
+function linkSpeed(ps: PlayerSnapshot): { horiz: number; total: number } | null {
+  const v = ps?.velocity;
   if (!v) return null;
   return { horiz: Math.hypot(v.x, v.z), total: Math.hypot(v.x, v.y, v.z) };
 }
@@ -660,6 +662,7 @@ function Stamina() {
 
   useFrame((frame) => {
     try {
+      const ps = playerState();
       agonyPollRemaining -= frame.dt;
       if (agonyPollRemaining <= 0) {
         agonyPollRemaining = AGONY_POLL_SECONDS;
@@ -676,7 +679,6 @@ function Stamina() {
       playerPollRemaining -= frame.dt;
       if (playerPollRemaining <= 0) {
         playerPollRemaining = PLAYER_POLL_SECONDS;
-        const ps = playerState();
         const sk = ps?.skulltulas ?? null;
         if (sk !== lastSkull) {
           lastSkull = sk;
@@ -791,7 +793,7 @@ function Stamina() {
 
         // Climbing: 1 segment per second ONLY while Link moves on the wall (ClimbMove).
         // Standing still on the wall costs nothing; a wall jump costs the same as a normal jump.
-        const sp = linkSpeed();
+        const sp = linkSpeed(ps);
         if (behaviour === "Climb" && bodyName === "ClimbMove" && (sp?.total ?? 0) > CLIMB_MOVE_MIN) {
           spendSegments(st, climbCostPerSecond * frame.dt);
         }
@@ -845,7 +847,7 @@ function Stamina() {
             enemyPollRemaining = SPRINT_ENEMY_POLL;
             enemyNear = false;
             try {
-              const pos = playerState()?.position;
+              const pos = ps?.position;
               if (pos) enemyNear = list({ typePrefix: "Enemy_", near: { position: pos, within: sprintEnemyRange }, limit: 1 }).length > 0;
             } catch (_e) {
               enemyNear = false;
@@ -934,7 +936,7 @@ function Stamina() {
       // any object, it compares life every frame; a drop ends the session immediately.
       if (heldItemActive || liftDrainActive) {
         try {
-          const life = playerState()?.life ?? null;
+          const life = ps?.life ?? null;
           if (typeof life === "number") {
             if (heldLifeLast !== null && life < heldLifeLast) {
               if (heldItemActive) endItemHold(st, heldItemKind as HeldInventoryItem);
@@ -959,9 +961,8 @@ function Stamina() {
       if (heldItemActive && heldItemKind === "bomb" && heldBombActorKey === null && bombActorPollRemaining <= 0) {
         bombActorPollRemaining = 0.15;
         try {
-          const player = playerState() as any;
-          const playerPos = player?.position;
-          const actors = list({ file: "En_Bom" }) as any[];
+          const playerPos = ps?.position;
+          const actors = list({ file: "En_Bom" });
           let nearestKey: string | null = null;
           let nearestDistance = Infinity;
           if (playerPos && typeof playerPos.x === "number" && typeof playerPos.y === "number" && typeof playerPos.z === "number") {

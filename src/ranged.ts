@@ -18,7 +18,7 @@ export type RangedEvent =
   | { type: "shot"; charged: boolean }               // shot; charged=true when 1 must be charged now
   | { type: "drain-stop" };
 
-export interface RangedSets {
+interface RangedSets {
   readonly charge: readonly string[];   // body names that represent "aiming with the string drawn"
   readonly shoot: readonly string[];    // body names of the shot
   // v1.4.0: bodies that keep the aim alive while Link walks while aiming (LockOnMove).

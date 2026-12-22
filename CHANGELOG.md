@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.5
+- Limpeza de código sem mudança de lógica: `playerState()` lido uma vez por frame e reaproveitado; removidos os casts `as any` do bloco de associação da bomba; `RangedSets` deixou de ser exportado.
+
 ## 1.7.4
 - Comentários do código traduzidos para inglês (sem mudança de lógica).
 
