@@ -1,5 +1,5 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
-id = "VCDev-Mod/rmx-stamina"
+id = "vcdev-mod/rmx-stamina"
 name = "RMX-Stamina"
 version = "1.7.5"
 description = "A configurable 16-segment stamina HUD with Poe and equipment boosts, conditional Gold Skulltula reward swapping, and held-object stamina tracking."
