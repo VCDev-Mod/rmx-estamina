@@ -1,4 +1,4 @@
-# RMX-Stamina — v1.7.1
+# RMX-Stamina — v1.7.5
 
 A configurable stamina system for Longshot, with a segmented HUD bar, action costs, continuous drains, exhaustion handling, Poe Boost, and Agony Stone Reward Boost.
 
