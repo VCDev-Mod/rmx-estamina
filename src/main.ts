@@ -1,5 +1,5 @@
-// Import pelo namespace: dpadIconAnchor pode nao existir na versao instalada do Longshot.
-// Sem ela, o mod nao falha ao carregar: usa a posicao fixa de antes.
+// Namespace import: dpadIconAnchor may not exist in the installed Longshot version.
+// Without it, the mod does not fail to load: it uses the fixed position from before.
 import * as ui from "longshot/ui";
 import type { Draw } from "longshot/ui";
 const { h, mount, Box, Canvas, createCanvas, useFrame, useGame } = ui;
@@ -28,16 +28,16 @@ import settings, { changed } from "longshot/settings";
 import { newState, onEnter, dodgeAgain, setSkulltulas, setBoost, tick, cfg, pulse, startPoe, POE_SECONDS, SEGMENTS_MAX, type StaminaState, spendSegments, startExternalHold, stopExternalHold, HOLD_DELAY, setPerHitWeapon } from "./stamina";
 import { RangedTracker, BOW_SETS, type RangedEvent } from "./ranged";
 
-// Barra de 16 segmentos com a largura da magia grande (384 unidades: 24 por segmento).
+// 16-segment bar with the width of the large magic meter (384 units: 24 per segment).
 const SEG_W = 24;
 const BAR_W = SEG_W * SEGMENTS_MAX;
-const BAR_H = 17;   // mesma espessura aproximada da barra de magia
+const BAR_H = 17;   // roughly the same thickness as the magic bar
 
-// Posicionamento base da barra no HUD.
+// Base position of the bar on the HUD.
 const OFFSET_X = -10;
-const OFFSET_Y = 41;   // 8 px mais abaixo: dobra a distancia entre as barras
+const OFFSET_Y = 41;   // 8 px lower: doubles the distance between the bars
 
-// Posicao acima do D-pad, em pixels virtuais do HUD.
+// Position above the D-pad, in HUD virtual pixels.
 const ICON_HALF = 14;
 const BAR_GAP = 4;
 let lastPos: Pt | null = null;
@@ -46,53 +46,53 @@ function anchorEq(a: Pt | null, b: Pt | null): boolean {
   return a?.x === b?.x && a?.y === b?.y;
 }
 
-// Centralizada na coluna do D-pad, logo acima do icone de cima (mascara), e empurrada para dentro da
-// tela quando sairia dela (como o HUD faz). vw: largura da tela em pixels virtuais, se souber.
+// Centred on the D-pad column, just above the top icon (mask), and pushed inside the
+// screen when it would leave it (as the HUD does). vw: screen width in virtual pixels, if known.
 function placeBar(up: Pt, vw: number | null): Pt {
   let x = up.x - BAR_W / 2;
   if (vw !== null) x = Math.max(0, Math.min(vw - BAR_W, x));
   return { x, y: up.y - ICON_HALF - BAR_GAP - BAR_H };
 }
 
-// Cores da barra: amarela normal; vermelha pulsando entre o tom escuro e o claro quando zerada.
+// Bar colours: normal yellow; red pulsing between the dark and light shade when empty.
 const COLOR_RED_LIGHT = "#d01f1f";
 const COLOR_RED_DARK = "#6a0d0d";
 
-// Alcance do analogico durante a recuperacao da exaustao: 30% com a barra zerada, sobe conforme a
-// estamina enche e chega a 100% quando a barra fica cheia (ai o bloqueio acaba). So vale enquanto bloqueada.
+// Analog stick range during exhaustion recovery: 30% with the bar empty, rising as
+// stamina fills and reaching 100% when the bar is full (the lock ends). Only applies while locked.
 const WALK_MIN = 0.30;
 const WALK_MAX = 1.0;
 
-// Mistura linear de duas cores "#rrggbb" (t de 0 a 1).
+// Linear mix of two "#rrggbb" colours (t from 0 to 1).
 function mixHex(a: string, b: string, t: number): string {
   const ch = (c: string, i: number) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16);
   const out = [0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t));
   return "#" + out.map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 
-// Fadiga: depois deste tempo parado, com a barra subindo, toca a animacao de HP critico.
+// Fatigue: after this long standing still with the bar rising, the critical HP animation plays.
 const FATIGUE_STILL = 2.0;
 const FATIGUE_ANIM = "VoiceWaitCritical";
-const FATIGUE_REPLAY = 0.5; // segundos entre uma reaplicacao e outra, com o slot de voz vazio
+const FATIGUE_REPLAY = 0.5; // seconds between reapplications, while the voice slot is empty
 
-// Botoes de acao bloqueados enquanto a barra estiver zerada: A, B, X, Y, R e ZR.
-// (Mapeamento padrao assumido; o analogico continua livre.)
+// Action buttons blocked while the bar is empty: A, B, X, Y, R and ZR.
+// (Assumed default mapping; the analog stick stays free.)
 const BLOCKED_BUTTONS = ["a", "b", "x", "y", "r", "zr"] as const;
-// Botões de ação bloqueados durante a exaustão; o analógico continua limitado pela estamina.
+// Action buttons blocked during exhaustion; the analog stick stays limited by stamina.
 const prevPressed: Record<string, boolean> = {};
-let denyClock = -Infinity;          // momento (clock) da ultima tentativa bloqueada
-const DENY_TIME = 0.6;              // segundos de pisca rapido apos uma tentativa bloqueada
-const FAST_HALF = 0.1;              // meio ciclo do pisca rapido (5 Hz)
-const SLOW_HALF = 0.6;              // meio ciclo do pisca lento (ciclo de 1,2 s)
-const WARN_SEGMENTS = 3;            // aviso ao chegar em 3 segmentos (1 acao basica restante)
-// Poe em garrafa: animacao do corpo que aparece ao consumir (DemoOutBottleBigPoe).
+let denyClock = -Infinity;          // clock time of the last blocked attempt
+const DENY_TIME = 0.6;              // seconds of fast blinking after a blocked attempt
+const FAST_HALF = 0.1;              // half cycle of the fast blink (5 Hz)
+const SLOW_HALF = 0.6;              // half cycle of the slow blink (1.2 s cycle)
+const WARN_SEGMENTS = 3;            // warning when reaching 3 segments (1 basic action left)
+// Poe in a bottle: body animation shown when consuming it (DemoOutBottleBigPoe).
 const POE_ANIM = "DemoOutBottleBigPoe";
-let poeWaiting = false;             // consumo visto; o timer so comeca quando o Link tem controle
-let poeCtrl = 0;                    // segundos seguidos com controle (modo play, Wait ou Walk)
-// O ator da Agony Stone varia conforme a idade do Link.
+let poeWaiting = false;             // consumption seen; the timer only starts once Link has control
+let poeCtrl = 0;                    // consecutive seconds with control (play, Wait or Walk mode)
+// The Agony Stone actor varies with Link's age.
 const AGONY_ACTOR_FILES = ["Armor_Child_AgonyStone", "Armor_Adult_AgonyStone"] as const;
 function equippedAgonyActorFile(): string | null {
-  // A primeira consulta cobre Link criança; a segunda cobre Link adulto.
+  // The first lookup covers child Link; the second covers adult Link.
   for (const file of AGONY_ACTOR_FILES) {
     if (list({ file }).length > 0) return file;
   }
@@ -101,9 +101,9 @@ function equippedAgonyActorFile(): string | null {
 const AGONY_POLL_SECONDS = 1.0;
 let agonyPollRemaining = 0;
 let agonyBoostEnabled = true;
-const POE_CONTROL_HOLD = 0.5;      // controle precisa durar isto antes do timer comecar
-let poeWas = 0;                     // timer no quadro anterior (para o som do fim)
-let boostBlinkPhase = 0;             // fase acumulada: permite acelerar sem saltos quando o Poe se aproxima do fim
+const POE_CONTROL_HOLD = 0.5;      // control must last this long before the timer starts
+let poeWas = 0;                     // timer in the previous frame (for the end sound)
+let boostBlinkPhase = 0;             // accumulated phase: allows speeding up without jumps as Poe nears its end
 let previousBlinkMode = "none";
 let warningStartedAt: number | null = null;
 let warned3 = false;
@@ -115,15 +115,15 @@ let lastKey = "";
 let lastBehaviour: string | null = null;
 let prevBodyName = "";
 let prevVoiceName = "";
-// Arco e estilingue: mira ligada ao estado do corpo do Link (ver src/ranged.ts). Um tracker so.
+// Bow and slingshot: aiming tied to Link's body state (see src/ranged.ts). One tracker only.
 const rangedBow = new RangedTracker(BOW_SETS);
 
-// Aplica os custos decididos pelo tracker de mira.
+// Applies the costs decided by the aim tracker.
 function applyRangedEvent(st: StaminaState, ev: RangedEvent): void {
   switch (ev.type) {
     case "hold-start":
       spendSegments(st, 1);
-      // Mesma sequencia da espada: 1 aos 0,6 s e depois 0,5 s de espera antes da drenagem.
+      // Same sequence as the sword: 1 at 0.6 s, then 0.5 s of waiting before the drain.
       startExternalHold(st, 0, HOLD_DELAY);
       return;
     case "shot":
@@ -134,9 +134,9 @@ function applyRangedEvent(st: StaminaState, ev: RangedEvent): void {
       return;
   }
 }
-// Item do inventario segurado na mao (bomba ou Bombchu). Comeca quando o contador cai;
-// termina ao guardar (WeaponEquipOff + contador), jogar/colocar, receber dano ou explodir (bomba).
-// Nao depende de LiftUp: segurar direto tambem drena 1/s apos o atraso de 0,5 s.
+// Inventory item held in hand (bomb or Bombchu). Starts when the counter drops;
+// ends when it is put away (WeaponEquipOff + counter), thrown/placed, damage taken, or the bomb explodes.
+// Does not depend on LiftUp: holding it directly also drains 1/s after the 0.5 s delay.
 type HeldInventoryItem = "bomb" | "bombchu";
 let heldItemActive = false;
 let heldItemKind: HeldInventoryItem | null = null;
@@ -169,9 +169,9 @@ let heldBombActorKey: string | null = null;
 let bombActorPollRemaining = 0;
 let carryingObject = false;
 
-// A explosao pode remover o ator da bomba sem que Link receba dano. A identidade e
-// acompanhada pela chave do ator proximo ao Link durante a sessao, evitando encerrar
-// por uma bomba distante que explodiu em outra parte da sala.
+// The explosion may remove the bomb actor without Link taking damage. Identity is
+// tracked by the key of the actor nearest to Link during the session, avoiding ending
+// because of a distant bomb that exploded in another part of the room.
 function onHeldBombActorEnded(event: unknown): void {
   const e = event as { key?: unknown; file?: unknown };
   const key = typeof e.key === "string" ? e.key : null;
@@ -183,71 +183,71 @@ try {
   actorRemoved.on((event) => onHeldBombActorEnded(event), { file: "En_Bom" });
   actorDied.on((event) => onHeldBombActorEnded(event), { file: "En_Bom" });
 } catch (_e) {
-  // Os listeners sao opcionais nesta versao da API.
+  // The listeners are optional in this API version.
 }
 
-// Contagem atual dos itens explosivos para detectar retirada e retorno.
+// Current count of explosive items, to detect removal and return.
 let bombInventoryCount: number | null = null;
-// Deku Stick e martelo cobram por golpe, separados do BasicAttack da espada.
-// Martelo: golpes identificados pelas animacoes de voz.
+// Deku Stick and hammer are charged per hit, separate from the sword's BasicAttack.
+// Hammer: hits identified by the voice animations.
 let inventoryPollRemaining = 0;
-// Custos configuraveis dos sub-itens (segmentos).
+// Configurable costs for the sub-items (segments).
 let boomerangCost = 2;
 let hookshotCost = 2;
-// Custos de escalada, escudo hylian, sprint e golpe de giro (configuraveis no F1).
+// Costs for climbing, the Hylian Shield, sprint and spin attacks (configurable in F1).
 let climbCostPerSecond = 1;
 let sprintCostEnabled = false;
 let sprintCostPerSecond = 1;
 let hylianGuardCost = 1;
 let attackNoChargeCost = 3;
-// Velocidade horizontal (m/s) a partir da qual Link andando conta como sprint.
+// Horizontal speed (m/s) above which Link walking counts as sprint.
 const SPRINT_SPEED = 4.9;
-// Comportamento Charge visto ate este tempo antes do golpe conta como carregamento.
+// A Charge behaviour seen up to this time before the hit counts as a charge.
 const CHARGE_RECENT = 1.0;
 let lastChargeBehaviourAt = -Infinity;
-// Sprint, escalada e soltura automatica da parede.
-const SPRINT_ROLL_WINDOW = 2.5;   // segundos depois do rolar em que o andar rapido vira sprint
-const SPRINT_STOP = 1.5;          // abaixo disso Link parou: o sprint termina na hora
-const SPRINT_GRACE = 1.0;         // s sem velocidade de sprint antes de a sessao terminar (obstaculos)
+// Sprint, climbing and automatic wall release.
+const SPRINT_ROLL_WINDOW = 2.5;   // seconds after rolling in which fast walking becomes sprint
+const SPRINT_STOP = 1.5;          // below this Link has stopped: sprint ends immediately
+const SPRINT_GRACE = 1.0;         // s without sprint speed before the session ends (obstacles)
 let sprintFastAt = -Infinity;
-// O sprint so cobra com inimigo (Enemy_*) dentro de sprintEnemyRange metros de Link.
-const SPRINT_ENEMY_POLL = 0.15;   // s entre consultas aos atores
+// Sprint only costs stamina with an enemy (Enemy_*) within sprintEnemyRange metres of Link.
+const SPRINT_ENEMY_POLL = 0.15;   // s between actor lookups
 let sprintEnemyRange = 8;
 let enemyNear = false;
 let enemyPollRemaining = 0;
-let sprintCharging = false;       // sprint ativo E inimigo perto: cobra e pisca
-const SPRINT_KEEP = 4.7;          // velocidade que mantem a sessao viva: andar normal no analogico chega a ~4,5 m/s
-const CLIMB_MOVE_MIN = 0.05;      // m/s: parado na parede nao gasta
+let sprintCharging = false;       // sprint active AND enemy nearby: charges and blinks
+const SPRINT_KEEP = 4.7;          // speed that keeps the session alive: normal walking on the stick reaches ~4.5 m/s
+const CLIMB_MOVE_MIN = 0.05;      // m/s: standing still on the wall costs nothing
 let rollStartedAt = -Infinity;
 let sprintActive = false;
-let wallLockedNow = false;        // na parede com a barra zerada: solta com B e trava o analogico
+let wallLockedNow = false;        // on the wall with the bar empty: releases with B and locks the analog stick
 let wallReleaseSent = false;
-const WALL_RELEASE_DELAY = 2.0;   // s na parede com a barra zerada antes de soltar sozinho
+const WALL_RELEASE_DELAY = 2.0;   // s on the wall with the bar empty before releasing automatically
 let wallLockedTime = 0;
 let lastClimbJumpAt = -Infinity;
 let liftStartCost = 1;
 let liftThrowCost = 1;
 let hammerVerticalCost = 4;
 let hammerHorizontalCost = 3;
-// Contagem atual de Bombchus.
+// Current Bombchu count.
 let bombchuInventoryCount: number | null = null;
-// Animacoes de esquiva reconhecidas pelo sistema de estamina.
+// Dodge animations recognised by the stamina system.
 const DODGE_ANIMS = new Set(["SideStep", "BackFlip"]);
 let inPlay = false;
 let wasLocked = false;
 let standIdle = 0;
 let fatigueWait = 0;
 
-// Sons do jogo: alerta crítico, entrada/saída da exaustão e início do Poe.
+// Sounds: critical alert, entering/leaving exhaustion, and Poe start.
 function loadOrNull(path: string): ReturnType<typeof load> | null {
   try { return load(path); } catch (_e) { return null; }
 }
-const heartSound = loadOrNull("sounds/critical_alarm.wav");                 // critico (entrada) e fim do Poe
-const exhaustSound = loadOrNull("sounds/exhaust.wav");                  // entrada na exaustao
-const recoverSound = loadOrNull("sounds/full_stamina.wav");       // saida da exaustao (estamina cheia)
-const poeStartSound = loadOrNull("sounds/poe_boost.wav");                     // inicio do Poe
+const heartSound = loadOrNull("sounds/critical_alarm.wav");                 // critical (entry) and Poe end
+const exhaustSound = loadOrNull("sounds/exhaust.wav");                  // entering exhaustion
+const recoverSound = loadOrNull("sounds/full_stamina.wav");       // leaving exhaustion (stamina full)
+const poeStartSound = loadOrNull("sounds/poe_boost.wav");                     // Poe start
 
-// Le as configuracoes do F1 (aba do mod no Mods tab). Valor ausente mantem o padrao de stamina.ts.
+// Reads the F1 settings (the mod's tab in the Mods tab). A missing value keeps the default in stamina.ts.
 function num(id: string, fallback: number): number {
   const v = Number(settings.get(id as never));
   return Number.isFinite(v) ? v : fallback;
@@ -256,13 +256,13 @@ function flag(id: string): boolean {
   return settings.get(id as never) === true;
 }
 
-// Aparencia lida das opcoes: estilo, cores, ocultar por inatividade e ajuste fino de posicao.
-const BAR_H_SIMPLE = 9;   // barra unica do estilo Simplificado (mais fina que os 17 px dos segmentos)
-const PRESET_COLORS = ["#ffd45e", "#91d7ff", "#f07d82"];   // Amarelo (padrao), Azul, Vermelho; o indice 3 e o Custom
-const DEFAULT_NORMAL = "#ffd45e";   // amarelo: padrao e fallback de HEX invalido na cor da estamina
+// Appearance read from the options: style, colours, hide when idle and fine position adjustment.
+const BAR_H_SIMPLE = 9;   // single bar of the Simplified style (thinner than the 17 px segments)
+const PRESET_COLORS = ["#ffd45e", "#91d7ff", "#f07d82"];   // Yellow (default), Blue, Red; index 3 is Custom
+const DEFAULT_NORMAL = "#ffd45e";   // yellow: default and fallback for an invalid HEX stamina colour
 const DEFAULT_BOOST = "#8838ff";
 function validHex(v: unknown, fallback: string): string {
-  // so #RRGGBB: 7 caracteres exatos; qualquer outra coisa cai no padrao
+  // only #RRGGBB: exactly 7 characters; anything else falls back to the default
   return typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : fallback;
 }
 const view = {
@@ -276,10 +276,10 @@ const view = {
   normalDark: mixHex(DEFAULT_NORMAL, "#000000", 0.55),
   boostLight: DEFAULT_BOOST,
   boostDark: mixHex(DEFAULT_BOOST, "#000000", 0.6),
-  version: 0,   // muda a cada leitura: o desenho refaz a imagem quando as cores mudam
+  version: 0,   // changes on every read: the drawing rebuilds the image when the colours change
 };
 
-// Velocidade de Link (m/s): horizontal e total. null se a API nao der a velocidade.
+// Link's speed (m/s): horizontal and total. null if the API does not provide velocity.
 function linkSpeed(): { horiz: number; total: number } | null {
   const v = playerState()?.velocity;
   if (!v) return null;
@@ -310,7 +310,7 @@ function loadConfig(): void {
   sprintEnemyRange = num("sprint_enemy_range", 8);
   hylianGuardCost = num("cost_hylian_guard", 1);
   attackNoChargeCost = num("cost_attack_no_charge", 3);
-  // aparencia
+  // appearance
   view.simple = num("display_mode", 0) === 1;
   view.hideIdle = flag("hide_idle");
   view.hideAlways = flag("hide_always");
@@ -328,18 +328,18 @@ function loadConfig(): void {
 loadConfig();
 changed.on(() => loadConfig());
 
-// Troca condicional das recompensas de skulltulas:
-// sem a Agony Stone, a recompensa que entrega a gema e substituida por uma rupia roxa,
-// e a recompensa de rupia dourada (100 skulltulas) passa a entregar a Agony Stone.
-// Assim que a gema entra no inventario, as regras sao removidas e o jogo volta ao normal.
+// Conditional swap of the Gold Skulltula rewards:
+// without the Agony Stone, the reward that gives the gem is replaced by a purple rupee,
+// and the gold rupee reward (100 skulltulas) now gives the Agony Stone.
+// Once the gem enters the inventory, the rules are removed and the game returns to normal.
 type RewardSwapRule = ReturnType<typeof rewards.add>;
 let rewardSwapTwenty: RewardSwapRule | null = null;
 let rewardSwapHundred: RewardSwapRule | null = null;
 let rewardSwapState: "unknown" | "without_agony" | "with_agony" = "unknown";
 
 function enableRewardSwap(): void {
-  // Guarda cada regra separadamente para que uma falha parcial possa ser corrigida
-  // na proxima verificacao sem duplicar a regra que ja foi criada.
+  // Stores each rule separately so a partial failure can be fixed
+  // on the next check without duplicating the rule that was already created.
   if (!rewardSwapTwenty) {
     rewardSwapTwenty = rewards.add({
       where: { gives: "Item_AgonyStone" },
@@ -381,12 +381,12 @@ every(0.5, () => {
       rewardSwapState = nextState;
     }
   } catch (_e) {
-    // Tenta novamente na proxima verificacao.
+    // Retries on the next check.
   }
 });
 
-// Presets de balanceamento: 0 Violent, 1 Defensive, 2 Balanced (padrao), 3 Custom.
-// Custom guarda os valores do jogador no armazenamento do perfil e os recarrega ao ser escolhido.
+// Balance presets: 0 Violent, 1 Defensive, 2 Balanced (default), 3 Custom.
+// Custom stores the player's values in the profile storage and reloads them when chosen.
 const BALANCE_PRESETS: Record<number, Record<string, number>> = {
   0: { regen_seconds: 8, regen_delay: 1.8, cooldown: 1.2, cost_dodge: 2, cost_attack: 1, cost_jump: 2, cost_block: 3, cost_jump_attack: 4, cost_charge: 3, cost_charge_hold: 1, cost_boomerang: 1, cost_hookshot: 1, cost_lift_start: 1, cost_lift_throw: 1, cost_hammer_vertical: 3, cost_hammer_horizontal: 2, cost_climb: 1, cost_hylian_guard: 1, cost_attack_no_charge: 3, cost_sprint: 1 },
   1: { regen_seconds: 5, regen_delay: 0.8, cooldown: 1.2, cost_dodge: 1, cost_attack: 3, cost_jump: 2, cost_block: 1, cost_jump_attack: 5, cost_charge: 4, cost_charge_hold: 2, cost_boomerang: 2, cost_hookshot: 2, cost_lift_start: 1, cost_lift_throw: 1, cost_hammer_vertical: 4, cost_hammer_horizontal: 3, cost_climb: 1, cost_hylian_guard: 1, cost_attack_no_charge: 3, cost_sprint: 1 },
@@ -408,7 +408,7 @@ function loadCustom(): Record<string, number> {
       for (const k of BALANCE_IDS) if (typeof saved[k] === "number") out[k] = saved[k] as number;
     }
   } catch (_e) {
-    // valor guardado ilegivel: volta ao Balanced
+    // stored value unreadable: falls back to Balanced
   }
   return out;
 }
@@ -416,7 +416,7 @@ function saveCustom(vals: Record<string, number>): void {
   try {
     profile.set(CUSTOM_KEY, JSON.stringify(vals));
   } catch (_e) {
-    // O armazenamento pode falhar sem interromper o mod.
+    // Storage can fail without stopping the mod.
   }
 }
 function liveBalance(): Record<string, number> {
@@ -437,7 +437,7 @@ function isBalanced(vals: Record<string, number>): boolean {
 }
 
 changed.on((e) => {
-  if (e.by !== "player" || applyingPreset) return;   // so o que o jogador muda
+  if (e.by !== "player" || applyingPreset) return;   // only what the player changes
   if (e.id === "balance_preset") {
     const p = Math.round(num("balance_preset", 2));
     if (p === 3) {
@@ -449,13 +449,13 @@ changed.on((e) => {
   }
   if (!BALANCE_IDS.includes(e.id)) return;
   const preset = Math.round(num("balance_preset", 2));
-  const live = liveBalance();   // ja inclui o valor que o jogador acabou de mudar
+  const live = liveBalance();   // already includes the value the player just changed
   if (preset === 3) {
     saveCustom(live);
     return;
   }
-  // Mudou um valor com um preset escolhido: o Custom parte dos valores do preset se ainda for o Balanced,
-  // senao parte dos valores que o jogador ja tinha; so o campo alterado recebe o valor novo.
+  // A value was changed with a preset selected: Custom starts from the preset's values if it is still Balanced,
+  // otherwise from the values the player already had; only the changed field gets the new value.
   const saved = loadCustom();
   const base = isBalanced(saved) ? BALANCE_PRESETS[preset] : saved;
   const newCustom = { ...base, [e.id]: live[e.id] };
@@ -469,7 +469,7 @@ changed.on((e) => {
   }
 });
 
-// Bloqueio: enquanto a barra estiver zerada, os botoes de acao nao chegam ao jogo.
+// Blocking: while the bar is empty, the action buttons do not reach the game.
 const poeOn = (): boolean => st.poe > 0;
 
 pad.intercept((draft) => {
@@ -482,9 +482,9 @@ pad.intercept((draft) => {
     const edge = pressed && !prevPressed[b];
     prevPressed[b] = pressed;
     if (!pressed) continue;
-    // Com a barra zerada, libera A apenas se Link estiver carregando algo: ele precisa poder arremessar.
+    // With the bar empty, A is released only if Link is carrying something: he must be able to throw.
     const allowForcedLiftThrow = carryingObject && b === "a";
-    // Na parede sem estamina, so B passa (soltar a parede).
+    // On the wall without stamina, only B passes (release the wall).
     const allowWallRelease = wallLockedNow && b === "b";
     const denied = lockedNow && !allowForcedLiftThrow && !allowWallRelease;
     if (edge) {
@@ -492,7 +492,7 @@ pad.intercept((draft) => {
     }
     if (denied) draft.buttons[b] = false;
   }
-  // A mira do arco/estilingue depende do botão real, não apenas da animação transitória.
+  // Bow/slingshot aiming depends on the real button, not only on the transient animation.
   if (!lockedNow) return;
   const ratio = Math.max(0, Math.min(1, st.current / st.capacity));
   const cap = WALK_MIN + (WALK_MAX - WALK_MIN) * ratio;
@@ -504,8 +504,8 @@ pad.intercept((draft) => {
   }
 });
 
-// Oscilacao cossenoidal entre 0 e 1: transicoes suaves, sem alternancia abrupta.
-// A fase percorre dois meios-ciclos para ir da cor escura a clara e voltar.
+// Cosine oscillation between 0 and 1: smooth transitions, no abrupt switching.
+// The phase covers two half-cycles to go from the dark colour to the light one and back.
 function smoothWave(phase: number): number {
   const p = ((phase % 2) + 2) % 2;
   return (1 - Math.cos(Math.PI * p)) / 2;
@@ -515,11 +515,11 @@ function smoothStep(value: number): number {
   return t * t * (3 - 2 * t);
 }
 
-// Todos os pulsos da barra usam mistura de cores. Poe acelera ao fim do timer;
-// Reward Boost mantem o ciclo lento. Avisos e exaustao tambem fazem crossfade.
+// All bar pulses use colour mixing. Poe speeds up near the end of its timer;
+// Reward Boost keeps the slow cycle. Warnings and exhaustion also crossfade.
 function currentBarFill(): string {
   if (st.boost || st.poe > 0) {
-    // Comeca na cor principal (como antes), suaviza ate a sombra e retorna sem saltos.
+    // Starts at the main colour (as before), eases to the shadow and returns without jumps.
     return mixHex(view.boostDark, view.boostLight, 1 - smoothWave(boostBlinkPhase));
   }
 
@@ -528,14 +528,14 @@ function currentBarFill(): string {
 
   const deniedFor = st.clock - denyClock;
   if (deniedFor >= 0 && deniedFor < DENY_TIME) {
-    // Inicia e termina com fade para evitar um salto quando o aviso aparece/desaparece.
+    // Starts and ends with a fade to avoid a jump when the warning appears/disappears.
     const fadeIn = smoothStep(deniedFor / 0.07);
     const fadeOut = smoothStep((DENY_TIME - deniedFor) / 0.14);
     const amount = smoothWave(deniedFor / FAST_HALF) * fadeIn * fadeOut;
     return mixHex(normalFill, COLOR_RED_LIGHT, amount);
   }
 
-  // Sprint cobrando (inimigo perto): pisca entre a cor escura e a cor da barra, no ritmo lento.
+  // Sprint charging (enemy nearby): blinks between the dark colour and the bar colour, at the slow rhythm.
   if (sprintCharging && st.redness < 0.01) {
     return mixHex(view.normalDark, view.normal, smoothWave(st.clock / SLOW_HALF));
   }
@@ -551,26 +551,26 @@ function currentBarFill(): string {
 function drawBar(d: Draw, fill: string): void {
   const capW = st.capacity * SEG_W;
   const H = view.simple ? BAR_H_SIMPLE : BAR_H;
-  const oy = (BAR_H - H) / 2;   // o canvas tem sempre a altura cheia; o simplificado fica centralizado nele
+  const oy = (BAR_H - H) / 2;   // the canvas always has full height; the simplified style is centred in it
   if (view.simple) {
-    // Estilo simplificado: uma barra so, com o mesmo realce e sombra de um segmento grande.
+    // Simplified style: a single bar, with the same highlight and shadow as a large segment.
     const fillW = Math.max(0, st.current * SEG_W - 2);
     const lightS = mixHex(fill, "#ffffff", 0.45);
     const darkS = mixHex(fill, "#000000", 0.4);
     d.rect({ x: 0, y: oy, w: capW, h: H, fill: "#1a1a1a" });
     if (fillW > 0) {
-      d.rect({ x: 1, y: oy + 1, w: fillW, h: H - 2, fill });              // corpo da barra
-      d.rect({ x: 1, y: oy + 1, w: fillW, h: 2, fill: lightS });          // topo claro
-      d.rect({ x: 1, y: oy + 1, w: 1, h: H - 2, fill: lightS });          // esquerda clara
-      d.rect({ x: 1, y: oy + H - 3, w: fillW, h: 2, fill: darkS });       // base escura
-      d.rect({ x: fillW, y: oy + 1, w: 1, h: H - 2, fill: darkS });       // direita escura
+      d.rect({ x: 1, y: oy + 1, w: fillW, h: H - 2, fill });              // bar body
+      d.rect({ x: 1, y: oy + 1, w: fillW, h: 2, fill: lightS });          // light top
+      d.rect({ x: 1, y: oy + 1, w: 1, h: H - 2, fill: lightS });          // light left
+      d.rect({ x: 1, y: oy + H - 3, w: fillW, h: 2, fill: darkS });       // dark bottom
+      d.rect({ x: fillW, y: oy + 1, w: 1, h: H - 2, fill: darkS });       // dark right
     }
     d.rect({ x: 0, y: oy, w: capW, h: H, stroke: "#000000", lineWidth: 1 });
     return;
   }
   d.rect({ x: 0, y: 0, w: capW, h: H, fill: "#1a1a1a" });
   d.rect({ x: 1, y: 1, w: Math.max(0, st.current * SEG_W - 2), h: H - 2, fill });
-  // Biselado por segmento: realce claro em cima e a esquerda, sombra escura embaixo e a direita.
+  // Per-segment bevel: light highlight on top and left, dark shadow at the bottom and right.
   const light = mixHex(fill, "#ffffff", 0.45);
   const dark = mixHex(fill, "#000000", 0.4);
   const fillEnd = st.current * SEG_W - 1;
@@ -578,12 +578,12 @@ function drawBar(d: Draw, fill: string): void {
     const x0 = i * SEG_W + 1;
     const sw = Math.min(SEG_W - 2, fillEnd - x0);
     if (sw <= 0) break;
-    d.rect({ x: x0, y: 1, w: sw, h: 2, fill: light });                  // topo claro
-    d.rect({ x: x0, y: 1, w: 1, h: H - 2, fill: light });           // esquerda clara
-    d.rect({ x: x0, y: H - 3, w: sw, h: 2, fill: dark });           // base escura
-    d.rect({ x: x0 + sw - 1, y: 1, w: 1, h: H - 2, fill: dark });   // direita escura
+    d.rect({ x: x0, y: 1, w: sw, h: 2, fill: light });                  // light top
+    d.rect({ x: x0, y: 1, w: 1, h: H - 2, fill: light });           // light left
+    d.rect({ x: x0, y: H - 3, w: sw, h: 2, fill: dark });           // dark bottom
+    d.rect({ x: x0 + sw - 1, y: 1, w: 1, h: H - 2, fill: dark });   // dark right
   }
-  // separadores de segmento
+  // segment separators
   for (let i = 1; i < st.capacity; i++) {
     d.rect({ x: i * SEG_W - 1, y: 0, w: 1, h: H, fill: "#000000" });
   }
@@ -596,7 +596,7 @@ function paint(playing: boolean, fill: string): void {
   });
 }
 
-// Posicoes de HUD para resolucoes conhecidas, em pixels virtuais a partir do canto superior esquerdo.
+// HUD positions for known resolutions, in virtual pixels from the top-left corner.
 type Profile = { w: number; h: number; x: number; y: number };
 const PROFILES: Profile[] = [
   { w: 2560, h: 1080, x: 86, y: 137 },
@@ -604,7 +604,7 @@ const PROFILES: Profile[] = [
   { w: 2048, h: 1152, x: 86, y: 137 },
 ];
 
-// Seleciona a posicao configurada para a resolucao ou proporcao da tela.
+// Selects the configured position for the screen resolution or aspect ratio.
 function profileFor(sc: Screen): { x: number; y: number } | null {
   const exact = PROFILES.find((p) => p.w === sc.width && p.h === sc.height);
   if (exact) return { x: exact.x, y: exact.y };
@@ -614,7 +614,7 @@ function profileFor(sc: Screen): { x: number; y: number } | null {
   return null;
 }
 
-// Calcula a posicao da barra a partir da resolucao detectada.
+// Calculates the bar position from the detected resolution.
 function screenPos(sc: Screen): Pt {
   const vw = sc.width / sc.scale;
   const vh = sc.height / sc.scale;
@@ -634,17 +634,17 @@ const PLAYER_POLL_SECONDS = 0.5;
 let playerPollRemaining = 0;
 let cachedPlayer: any = null;
 
-let pos: Pt | null = null;   // posicao da barra para a resolucao atual (calculada uma vez)
+let pos: Pt | null = null;   // bar position for the current resolution (calculated once)
 
 function Stamina() {
   const up = useGame(() => (dpadIconAnchor ? dpadIconAnchor("dpadUp") : null), anchorEq);
-  // Posicao a desenhar: acima do D-pad quando ele existe; senao, a ultima conhecida; senao, a da tela.
+  // Position to draw: above the D-pad when it exists; otherwise the last known one; otherwise the screen one.
   const sc = screenFn ? screenFn() : null;
   const vw = sc ? sc.width / sc.scale : null;
   if (HAS_DPAD && up) {
     lastPos = placeBar(up, vw);
   }
-  // Posicao calculada uma vez por resolucao: recalcula so quando a resolucao (ou a escala) muda.
+  // Position calculated once per resolution: recalculated only when the resolution (or scale) changes.
   if (!HAS_DPAD || !up) {
     if (sc) {
       const rkey = `${sc.width}x${sc.height}@${sc.scale}`;
@@ -654,7 +654,7 @@ function Stamina() {
       }
     }
   }
-  const adj = useGame(() => ({ x: view.adjX, y: view.adjY }), anchorEq);   // o ajuste fino aparece na hora
+  const adj = useGame(() => ({ x: view.adjX, y: view.adjY }), anchorEq);   // fine adjustment shows immediately
   const base: Pt = (HAS_DPAD && up ? lastPos : pos) ?? { x: OFFSET_X, y: OFFSET_Y };
   const at: Pt = { x: base.x + adj.x, y: base.y + adj.y };
 
@@ -668,7 +668,7 @@ function Stamina() {
           const equipped = equippedFile !== null;
           setBoost(st, agonyBoostEnabled && equipped);
         } catch (_e) {
-          setBoost(st, false); // falha na consulta: comportamento normal, nunca concede boost por engano
+          setBoost(st, false); // lookup failure: normal behaviour, never grants boost by mistake
         }
       }
       const mode = gameState().mode;
@@ -694,7 +694,7 @@ function Stamina() {
         boostBlinkPhase += frame.dt / SLOW_HALF;
       } else if (st.poe > 0) {
         const remaining = Math.max(0, Math.min(1, st.poe / POE_SECONDS));
-        const halfCycle = 0.15 + 0.45 * remaining; // 0,60 s no inicio -> 0,15 s no final
+        const halfCycle = 0.15 + 0.45 * remaining; // 0.60 s at the start -> 0.15 s at the end
         boostBlinkPhase += frame.dt / halfCycle;
       } else {
         boostBlinkPhase = 0;
@@ -724,21 +724,21 @@ function Stamina() {
       const li = linkRow ? info(linkRow.actor) : null;
       const behaviour = li?.behaviour ?? null;
       const slots = linkRow ? (animation(linkRow.actor) ?? []) : [];
-      // Esquiva repetida: a animacao volta a SideStep depois de SideStepLand sem mudar o comportamento.
+      // Repeated dodge: the animation returns to SideStep after SideStepLand without a behaviour change.
       let bodyName = "";
       let voiceEmpty = true;
       for (const slot of slots) {
         if (slot.slot === animSlots.body) bodyName = slot.name ?? "";
         else if (slot.slot === animSlots.voice) voiceEmpty = !slot.name;
       }
-      // Custos de ações identificadas pelas animações do Link.
+      // Costs for actions identified by Link's animations.
       const entered = bodyName !== prevBodyName;
       const voiceName = slots.find((slot) => slot.slot === animSlots.voice)?.name ?? "";
-      // WeaponEquipOff dura poucos frames; memoriza a evidencia antes dos polls de inventario.
+      // WeaponEquipOff lasts a few frames; remembers the evidence before the inventory polls.
       if (bodyName === "WeaponEquipOff" || slots.some((slot) => slot.name === "WeaponEquipOff" || slot.name === "WeaponEquipOffUpper")) {
         lastWeaponEquipOffAt = st.clock;
       }
-      // Inventario de bombas e Bombchus: queda inicia o hold; retorno com WeaponEquipOff encerra.
+      // Bomb and Bombchu inventory: a drop starts the hold; a return with WeaponEquipOff ends it.
       inventoryPollRemaining -= frame.dt;
       if (inventoryPollRemaining <= 0) {
         inventoryPollRemaining = 0.15;
@@ -753,7 +753,7 @@ function Stamina() {
             }
           }
         } catch (_e) {
-          // Uma falha temporaria sera tentada novamente no proximo poll.
+          // A temporary failure will be retried on the next poll.
         }
         try {
           const count = items.held("Item_Bomb");
@@ -766,7 +766,7 @@ function Stamina() {
             }
           }
         } catch (_e) {
-          // Uma falha temporaria sera tentada novamente no proximo poll.
+          // A temporary failure will be retried on the next poll.
         }
       }
       const hammerActive = voiceName.startsWith("VoiceHammerAttack");
@@ -777,55 +777,55 @@ function Stamina() {
 
       wallLockedNow = false;
       if (inPlay && !st.boost && st.poe <= 0) {
-        // Arco e estilingue: custo ligado ao ESTADO do Link (nome do corpo), nao ao botao.
-        // Regras em src/ranged.ts: 1 por tiro; mira segurada: 1 aos 0,6 s e depois 1/s.
+        // Bow and slingshot: cost tied to Link's STATE (body name), not to the button.
+        // Rules in src/ranged.ts: 1 per shot; held aim: 1 at 0.6 s, then 1/s.
         for (const ev of rangedBow.update(st.clock, bodyName)) applyRangedEvent(st, ev);
 
-        // Golpe de giro (ChargeAttack / ChargeAttackReverse) sem carregamento visto antes: cobra 3.
-        // Com carregamento visto, segue a regra do carregar (4 + 1/s) e o golpe nao cobra de novo.
+        // Spin attack (ChargeAttack / ChargeAttackReverse) with no charge seen before: charges 3.
+        // With a charge seen, the charge rule applies (4 + 1/s) and the hit does not charge again.
         if (behaviour === "Charge") lastChargeBehaviourAt = st.clock;
         if (entered && (bodyName === "ChargeAttack" || bodyName === "ChargeAttackReverse")) {
           const charged = behaviour === "Charge" || st.clock - lastChargeBehaviourAt <= CHARGE_RECENT;
           if (!charged) spendSegments(st, attackNoChargeCost);
         }
 
-        // Escalada: 1 segmento por segundo SO enquanto Link se move na parede (ClimbMove).
-        // Parado na parede nao gasta; o pulo na parede paga o mesmo que um pulo normal.
+        // Climbing: 1 segment per second ONLY while Link moves on the wall (ClimbMove).
+        // Standing still on the wall costs nothing; a wall jump costs the same as a normal jump.
         const sp = linkSpeed();
         if (behaviour === "Climb" && bodyName === "ClimbMove" && (sp?.total ?? 0) > CLIMB_MOVE_MIN) {
           spendSegments(st, climbCostPerSecond * frame.dt);
         }
-        // Pulo na parede: mesmo custo do pulo normal. Detecta pela entrada no corpo OU pela voz do pulo,
-        // porque pulos seguidos podem nao trocar o corpo. O intervalo de 0,25 s junta a entrada no corpo
-        // e a voz do mesmo pulo (mesmo quadro), sem bloquear pulos seguidos (~0,43 s).
+        // Wall jump: same cost as a normal jump. Detected by entry into the body OR by the jump voice,
+        // because consecutive jumps may not change the body. The 0.25 s interval merges the body entry
+        // and the voice of the same jump (same frame), without blocking consecutive jumps (~0.43 s).
         const climbJumpStart = (entered && bodyName === "ClimbJump") || (voiceName === "VoiceClimbJump" && voiceName !== prevVoiceName);
         if (climbJumpStart && st.clock - lastClimbJumpAt > 0.25) {
           lastClimbJumpAt = st.clock;
           spendSegments(st, cfg.cost.jump);
         }
-        // Sem estamina na parede: solta automaticamente (B). Enquanto isso o analogico fica travado.
+        // No stamina on the wall: releases automatically (B). Meanwhile the analog stick is locked.
         wallLockedNow = st.locked && behaviour === "Climb" && bodyName.startsWith("Climb");
         wallLockedTime = wallLockedNow ? wallLockedTime + frame.dt : 0;
         if (wallLockedNow && wallLockedTime >= WALL_RELEASE_DELAY && !wallReleaseSent) {
           wallReleaseSent = true;
-          try { press("b", { seconds: 0.1 }); } catch (_e) { /* tenta de novo na proxima troca */ }
+          try { press("b", { seconds: 0.1 }); } catch (_e) { /* retry on the next change */ }
         }
         if (!wallLockedNow) wallReleaseSent = false;
 
-        // Escudo hylian: cada bloqueio detectado (corpo CrouchGuardFailHit) cobra 1.
+        // Hylian Shield: each detected block (CrouchGuardFailHit body) charges 1.
         if (entered && bodyName === "CrouchGuardFailHit") spendSegments(st, hylianGuardCost);
 
-        // Sprint (toggle no F1): so depois de rolar e andar rapido (botao de rolar segurado).
-        // Mirar nunca conta. A sessao continua enquanto a velocidade ficar alta.
+        // Sprint (F1 toggle): only after rolling and walking fast (roll button held).
+        // Aiming never counts. The session continues while the speed stays high.
         if (entered && bodyName === "Rolling") rollStartedAt = st.clock;
         const aiming = (behaviour ?? "").startsWith("LockOn") || rangedBow.isDraining();
-        // Pulo, degrau e queda durante o sprint nao encerram a sessao.
+        // Jumping, stepping up and falling during sprint do not end the session.
         const airborne = behaviour === "Jump" || behaviour === "Land" || behaviour === "Fall" || bodyName === "Jump" || bodyName === "Land" || bodyName === "Fall";
         const onFoot = behaviour === "Walk" && bodyName === "Move";
         const walking = !aiming && sp !== null && (onFoot || (sprintActive && airborne));
         const horiz = sp?.horiz ?? 0;
-        // Sessao: comeca com rolar + andar rapido e continua enquanto a velocidade ficar alta.
-        // Quedas curtas de velocidade (obstaculos) so encerram a sessao depois de SPRINT_GRACE.
+        // Session: starts with rolling + fast walking and continues while the speed stays high.
+        // Short speed drops (obstacles) only end the session after SPRINT_GRACE.
         if (!sprintCostEnabled || !walking || horiz < SPRINT_STOP) {
           sprintActive = false;
         } else if (horiz >= SPRINT_SPEED && (sprintActive || st.clock - rollStartedAt <= SPRINT_ROLL_WINDOW)) {
@@ -835,7 +835,7 @@ function Stamina() {
           sprintFastAt = st.clock;
         }
         if (sprintActive && st.clock - sprintFastAt > SPRINT_GRACE) sprintActive = false;
-        // Cobra so com inimigo perto (consulta a cada 0,15 s, so enquanto o sprint esta ativo).
+        // Charges only with an enemy nearby (checked every 0.15 s, only while sprint is active).
         if (!sprintActive) {
           enemyNear = false;
           enemyPollRemaining = 0;
@@ -855,35 +855,35 @@ function Stamina() {
         sprintCharging = sprintActive && enemyNear;
         if (sprintCharging) spendSegments(st, sprintCostPerSecond * frame.dt);
 
-        // Bumerangue: apenas o lançamento tem custo. HoldItem foi removido por não ser confiável.
+        // Boomerang: only the throw has a cost. HoldItem was removed because it is not reliable.
         if (entered && bodyName === "BoomerangThrow") spendSegments(st, boomerangCost);
 
-        // Hookshot: cobra somente no início do disparo.
+        // Hookshot: charges only at the start of the shot.
         if (entered && bodyName === "HookshotShoot") spendSegments(st, hookshotCost);
 
-        // LiftUp inicia uma sessão persistente: drena 1/s mesmo depois que a
-        // animação muda para Wait. A sessão só termina ao detectar LiftThrow.
+        // LiftUp starts a persistent session: drains 1/s even after the
+        // animation changes to Wait. The session only ends when LiftThrow is detected.
         if (entered && bodyName === "LiftUp" && !liftDrainActive) {
           startExternalHold(st, liftStartCost, 0);
           liftDrainActive = true;
           heldLifeLast = null;
         }
-        // Se um boost limpou o estado interno da drenagem, retoma sem cobrar a entrada novamente.
+        // If a boost cleared the internal drain state, it resumes without charging the entry again.
         if (liftDrainActive && !st.holding) {
           startExternalHold(st, 0, 0);
         }
 
-        // Martelo: 1 golpe = uma subida da voz de martelo (o corpo CutS1 pode continuar igual entre
-        // golpes, por isso nao usamos a mudanca de corpo). Vertical 4 segmentos; horizontal 3.
+        // Hammer: 1 hit = one rise of the hammer voice (the CutS1 body can stay the same between
+        // hits, so we do not use the body change). Vertical 4 segments; horizontal 3.
         if (hammerActive && voiceName !== prevVoiceName) {
           const horizontal = voiceName === "VoiceHammerAttackHorizontal";
           spendSegments(st, horizontal ? hammerHorizontalCost : hammerVerticalCost);
         }
-        // Deku Stick: cobra quando o corpo avanca entre CutS1/CutS2/CutS3
-        // durante BasicAttack. Alguns golpes repetem o mesmo corpo CutS1; nesses
-        // casos a voz de ataque reaparece sem uma nova transicao de corpo.
-        // Na espada, a voz de ataque surge durante Charge antes de BasicAttack,
-        // entao a condicao adicional abaixo nao duplica a cobranca da espada.
+        // Deku Stick: charges when the body advances between CutS1/CutS2/CutS3
+        // during BasicAttack. Some hits repeat the same CutS1 body; in those
+        // cases the attack voice reappears without a new body transition.
+        // With the sword, the attack voice appears during Charge before BasicAttack,
+        // so the extra condition below does not double-charge the sword.
         const cutBody = bodyName === "CutS1" || bodyName === "CutS2" || bodyName === "CutS3";
         const attackVoice = voiceName === "VoiceAttackS" || voiceName === "VoiceAttackM" || voiceName === "VoiceAttackL";
         if (behaviour === "BasicAttack" && cutBody) {
@@ -905,12 +905,12 @@ function Stamina() {
           liftDrainActive = false;
         }
       }
-      // Item na mao continua ativo ao trocar de item/abrir inventario; termina por LiftPut/LiftThrow,
-      // dano, retorno confirmado ao inventario, explosao da bomba ou boost.
+      // The item in hand stays active when switching items/opening the inventory; it ends by LiftPut/LiftThrow,
+      // damage, confirmed return to the inventory, bomb explosion or boost.
       if (heldItemActive && st.boost) {
         endItemHold(st, heldItemKind as HeldInventoryItem);
       }
-      // LiftThrow encerra qualquer sessao de objeto na mao, inclusive durante um boost.
+      // LiftThrow ends any held-object session, including during a boost.
       if (bodyName === "LiftThrow") {
         if (heldItemActive) endItemHold(st, heldItemKind as HeldInventoryItem);
         if (liftDrainActive) {
@@ -920,8 +920,8 @@ function Stamina() {
         }
         if (inPlay && entered) spendSegments(st, liftThrowCost);
       }
-      // LiftPut encerra tanto os itens do inventario quanto os objetos genericos (pedras,
-      // galinhas etc.) iniciados por LiftUp. Nao custa estamina.
+      // LiftPut ends both inventory items and generic objects (rocks,
+      // chickens, etc.) started by LiftUp. Costs no stamina.
       if (bodyName === "LiftPut" && entered && (heldItemActive || liftDrainActive)) {
         if (heldItemActive) endItemHold(st, heldItemKind as HeldInventoryItem);
         if (liftDrainActive) {
@@ -930,8 +930,8 @@ function Stamina() {
           heldLifeLast = null;
         }
       }
-      // Dano: actors.damaged ainda nao existe nesta versao da API. Enquanto Link segura
-      // qualquer objeto, compara a vida a cada frame; uma queda encerra a sessao imediatamente.
+      // Damage: actors.damaged does not exist in this API version yet. While Link holds
+      // any object, it compares life every frame; a drop ends the session immediately.
       if (heldItemActive || liftDrainActive) {
         try {
           const life = playerState()?.life ?? null;
@@ -948,13 +948,13 @@ function Stamina() {
             }
           }
         } catch (_e) {
-          // A leitura da vida sera repetida no proximo quadro.
+          // The life reading will be repeated on the next frame.
         }
       } else {
         heldLifeLast = null;
       }
-      // Associa a bomba mais proxima ao Link durante o hold.
-      // O limite curto evita associar uma bomba que esteja em outra parte da sala.
+      // Associates the nearest bomb with Link during the hold.
+      // The short limit avoids associating a bomb in another part of the room.
       bombActorPollRemaining -= frame.dt;
       if (heldItemActive && heldItemKind === "bomb" && heldBombActorKey === null && bombActorPollRemaining <= 0) {
         bombActorPollRemaining = 0.15;
@@ -980,13 +980,13 @@ function Stamina() {
           }
           if (nearestKey && nearestDistance <= 1.0) heldBombActorKey = nearestKey;
         } catch (_e) {
-          // A associacao sera tentada novamente enquanto a bomba estiver na mao.
+          // The association will be retried while the bomb is in hand.
         }
       }
-      // O objeto permanece considerado carregado até LiftThrow, mesmo que li.lift seja null.
+      // The object stays considered carried until LiftThrow, even if li.lift is null.
       carryingObject = Boolean((carryingNow || bodyName === "LiftUp" || liftDrainActive) && bodyName !== "LiftThrow");
 
-      // Entrada numa animacao de esquiva vinda de outra animacao (ex.: SideStepLand -> SideStep, ou -> BackFlip).
+      // Entering a dodge animation from another animation (e.g. SideStepLand -> SideStep, or -> BackFlip).
       if (inPlay && DODGE_ANIMS.has(bodyName) && bodyName !== prevBodyName) {
         dodgeAgain(st);
       }
@@ -1008,7 +1008,7 @@ function Stamina() {
       prevBodyName = bodyName;
       prevVoiceName = voiceName;
 
-      // Transicao de bloqueio: liga/desliga a regra que cancela as animacoes de voz do jogo.
+      // Block transition: turns on/off the rule that cancels the game's voice animations.
       if (st.boost && wasLocked) {
         wasLocked = false;
         setAnimationRules([]);
@@ -1025,9 +1025,9 @@ function Stamina() {
         }
       }
 
-      // Fadiga: parado por alguns segundos enquanto a barra sobe a partir de zero.
-      // A fadiga e um toque de voz curto: enquanto o Link ficar parado e exausto, ela e reaplicada
-      // sempre que o slot de voz estiver vazio (o jogo a repete no HP critico do mesmo jeito).
+      // Fatigue: standing still for a few seconds while the bar rises from zero.
+      // Fatigue is a short voice cue: while Link stays still and exhausted, it is reapplied
+      // whenever the voice slot is empty (the game repeats it at critical HP the same way).
       if (!st.boost && inPlay && st.locked && (behaviour === "Wait" || behaviour === "LockOnWait")) {
         standIdle += frame.dt;
         fatigueWait -= frame.dt;
@@ -1044,10 +1044,10 @@ function Stamina() {
 
 
 
-      // Usa a cor final como parte da chave: a barra redesenha quando um canal RGB realmente muda,
-      // sem limitar os fades a poucos passos visiveis.
+      // Uses the final colour as part of the key: the bar redraws when an RGB channel actually changes,
+      // without limiting the fades to a few visible steps.
       const fill = currentBarFill();
-      // Ocultar por inatividade: aparece quando a estamina muda, e some depois de show_seconds parada.
+      // Hide when idle: appears when stamina changes, and disappears after show_seconds of inactivity.
       if (st.current !== lastCurrent || st.poe > 0 || st.locked || st.holding) lastActiveClock = st.clock;
       lastCurrent = st.current;
       const visible = !view.hideAlways && (!view.hideIdle || st.clock - lastActiveClock < view.showSeconds || st.poe > 0 || st.locked || st.holding);
@@ -1057,16 +1057,16 @@ function Stamina() {
         paint(inPlay && visible, fill);
       }
     } catch (_e) {
-      // Um erro isolado no quadro nao interrompe os quadros seguintes.
+      // An isolated error in a frame does not stop the following frames.
     }
   });
-  // Raiz fixa no canto superior esquerdo (stack: false): a posicao vem por translate, sem o empilhamento do HUD.
+  // Fixed root in the top-left corner (stack: false): the position comes from translate, without the HUD stacking.
   if (HAS_DPAD) {
     return h(Box, { style: { translate: { x: at.x, y: at.y } } },
       h(Canvas, { canvas, style: { size: { width: BAR_W, height: BAR_H } } }),
     );
   }
-  // Sem dpadIconAnchor: a mesma posicao por tela, com a margem do HUD (96) como origem.
+  // Without dpadIconAnchor: the same position per screen, with the HUD margin (96) as origin.
   return h(Canvas, {
     canvas,
     style: { size: { width: BAR_W, height: BAR_H }, margin: { left: at.x - 96, top: at.y - 96 } },

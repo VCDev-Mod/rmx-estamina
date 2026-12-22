@@ -1,7 +1,7 @@
 #:schema https://longshot.magicbean.dev/schemas/mod.schema.json
 id = "local/rmx-stamina"
 name = "RMX-Stamina"
-version = "1.7.3"
+version = "1.7.4"
 description = "A configurable 16-segment stamina HUD with Poe and equipment boosts, conditional Gold Skulltula reward swapping, and held-object stamina tracking."
 author = "RMX-Stamina"
 api = "0.1"

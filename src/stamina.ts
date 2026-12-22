@@ -1,32 +1,32 @@
 // Core stamina logic. Units are segments (16 = the width of the large magic meter).
-// Os valores ajustaveis ficam em `cfg`; o main.ts os preenche a partir das configuracoes do mod (F1).
+// Tunable values live in `cfg`; main.ts fills them from the mod settings (F1).
 
 
 export const SEGMENTS_MAX = 16;
-const SEGMENTS_BASE = 8;        // capacidade no inicio (sem skulltullas)
-const SKULL_MAX = 100;          // skulltullas para chegar a SEGMENTS_MAX
+const SEGMENTS_BASE = 8;        // starting capacity (no Gold Skulltulas)
+const SKULL_MAX = 100;          // Gold Skulltulas needed to reach SEGMENTS_MAX
 
-// Tempo de "Charge" sem golpe em seguida para contar como carregamento de verdade.
-// O Charge curto que antecede um golpe e apenas a postura; nao e um carregamento real.
+// A "Charge" with no hit following it only counts as a real charge after this time.
+// A short Charge right before a hit is just a stance, not a real charge.
 const CHARGE_CONFIRM = 0.6;
 
-// Poe em garrafa: por este tempo (segundos) a estamina nao desce.
+// Poe in a bottle: stamina does not drop for this long (seconds).
 export const POE_SECONDS = 10;
 
 type Action = "dodge" | "attack" | "jump" | "block" | "jumpAttack" | "charge" | "chargeHold";
 
-// Carregar segurado: gasta chargeHold segmentos a cada 1 s, distribuidos de forma continua (sem saltos).
+// Holding a charge: spends chargeHold segments per second, spread continuously (no jumps).
 const HOLD_INTERVAL = 1.0;
-// Depois da cobranca do carregar, espera este tempo antes de comecar a cobrar o segurar.
+// After the charge cost, wait this long before the hold starts costing.
 export const HOLD_DELAY = 0.5;
-// Esquiva: a mesma esquiva pode ser vista pelo comportamento e pela animacao; so cobra uma vez nesse intervalo.
+// Dodge: the same dodge can be seen through the behaviour and the animation; it is only charged once in this interval.
 const DODGE_DEDUPE = 0.3;
 
 interface Config {
-  regenDelay: number;                 // segundos sem gasto antes de regenerar
-  regenSeconds: number;               // segundos para encher a barra de 0 ate o maximo
-  cooldown: number;                   // segundos: a mesma acao nao cobra de novo dentro dele
-  cost: Record<Action, number>;       // custo por acao, em segmentos
+  regenDelay: number;                 // seconds without spending before regenerating
+  regenSeconds: number;               // seconds to fill the bar from 0 to the maximum
+  cooldown: number;                   // seconds: the same action is not charged again within this time
+  cost: Record<Action, number>;       // cost per action, in segments
 }
 
 export const cfg: Config = {
@@ -37,35 +37,35 @@ export const cfg: Config = {
 };
 
 export interface StaminaState {
-  current: number;       // segmentos atuais (fracionario)
-  boost: boolean;        // estamina infinita enquanto a Agony Stone estiver equipada
-  capacity: number;      // segmentos maximos atuais
-  jumpPaid: number;      // quanto do pulo ainda pode ser reembolsado (para o ataque de pulo)
-  idle: number;          // segundos desde a ultima acao que gastou estamina
-  clock: number;         // tempo acumulado (para o cooldown)
-  lastAction: Action | null;   // ultima acao cobrada
-  lastChargeAt: number;        // momento (clock) em que a ultima acao foi cobrada
-  chargeStart: number | null;  // Charge visto e ainda sem golpe: vira carregamento se durar
-  locked: boolean;             // sem estamina: acoes bloqueadas ate a barra encher de novo
-  blink: number;               // tempo acumulado para o pisca da barra vermelha
-  redness: number;             // 0 = amarela, 1 = vermelha: transicao suave ao zerar e ao encher
-  holding: boolean;            // carregamento confirmado e botao ainda segurado
+  current: number;       // current segments (fractional)
+  boost: boolean;        // infinite stamina while the Agony Stone is equipped
+  capacity: number;      // current maximum segments
+  jumpPaid: number;      // how much of the jump can still be refunded (for the jump attack)
+  idle: number;          // seconds since the last action that spent stamina
+  clock: number;         // accumulated time (for the cooldown)
+  lastAction: Action | null;   // last charged action
+  lastChargeAt: number;        // clock time when the last action was charged
+  chargeStart: number | null;  // Charge seen with no hit yet: becomes a charge if it lasts
+  locked: boolean;             // no stamina: actions are blocked until the bar fills again
+  blink: number;               // accumulated time for the red bar blink
+  redness: number;             // 0 = yellow, 1 = red: smooth transition when emptying and filling
+  holding: boolean;            // confirmed charge and button still held
   holdSource: "charge" | "external" | null;
-  poe: number;                 // segundos restantes do timer do Poe (0 = desligado)
-  holdWait: number;            // segundos restantes antes do segurar comecar a cobrar
-  lastDodgeAt: number;         // momento (clock) da ultima esquiva cobrada
+  poe: number;                 // seconds left on the Poe timer (0 = off)
+  holdWait: number;            // seconds left before the hold starts costing
+  lastDodgeAt: number;         // clock time of the last charged dodge
 }
 
-// Comportamentos que gastam estamina (bloqueados enquanto a barra esta zerada).
+// Behaviours that spend stamina (blocked while the bar is empty).
 const ACTIONS = new Set(["Rolling", "BackFlip", "SideStep", "BasicAttack", "Jump", "JumpAttack", "InterruptGuard", "Charge"]);
 
-// Pulso suave da barra vermelha: 0 a 1 a cada 1 s (cosseno).
+// Smooth pulse of the red bar: 0 to 1 every 1 s (cosine).
 const PULSE_PERIOD = 1.0;
 export function pulse(st: StaminaState): number {
   return (1 - Math.cos((2 * Math.PI * st.blink) / PULSE_PERIOD)) / 2;
 }
 
-// Tempo da transicao de cor (amarela para vermelha e de volta).
+// Colour transition time (yellow to red and back).
 const REDNESS_TIME = 0.3;
 
 export function newState(): StaminaState {
@@ -76,7 +76,7 @@ export function newState(): StaminaState {
   };
 }
 
-// Capacidade cresce linearmente com as skulltullas: 8 em 0, 16 em 100.
+// Capacity grows linearly with Gold Skulltulas: 8 at 0, 16 at 100.
 function capacityFor(skulltulas: number): number {
   const s = Math.max(0, Math.min(SKULL_MAX, skulltulas));
   return SEGMENTS_BASE + ((SEGMENTS_MAX - SEGMENTS_BASE) * s) / SKULL_MAX;
@@ -88,7 +88,7 @@ export function setSkulltulas(st: StaminaState, skulltulas: number): void {
   else if (st.current > st.capacity) st.current = st.capacity;
 }
 
-// Liga/desliga o boost sem deixar exaustao ou timer do Poe presos entre estados.
+// Turns the boost on/off without leaving exhaustion or the Poe timer stuck between states.
 export function setBoost(st: StaminaState, enabled: boolean): void {
   if (st.boost === enabled) return;
   st.boost = enabled;
@@ -108,22 +108,22 @@ function spend(st: StaminaState, amount: number): void {
   if (st.boost || st.poe > 0) return;
   const previous = st.current;
   st.current = Math.max(0, st.current - amount);
-  // So reinicia o atraso quando houve perda real. Segurar uma acao com a barra
-  // ja zerada nao deve reiniciar o relogio de recuperacao a cada frame.
+  // Only restarts the delay when stamina was really lost. Holding an action while the bar
+  // is already empty must not restart the recovery clock every frame.
   if (st.current < previous) st.idle = 0;
-  if (st.current <= 0) st.locked = true;   // zerou: bloqueia ate encher
+  if (st.current <= 0) st.locked = true;   // emptied: locks until full
 }
 
-// Cobranca direta para acoes identificadas por animacao (arco, bumerangue, Hookshot e Lift).
-// Mantem as mesmas regras de boost/Poe, exaustao e regeneracao da cobranca interna.
+// Direct charge for actions identified by animation (bow, boomerang, Hookshot and Lift).
+// Keeps the same boost/Poe, exhaustion and regeneration rules as the internal charge.
 export function spendSegments(st: StaminaState, amount: number): void {
   if (!Number.isFinite(amount) || amount <= 0) return;
   spend(st, amount);
 }
 
 
-// Inicia uma drenagem contínua usando exatamente o mesmo tick do charge da espada.
-// initialCost é cobrado uma vez; holdWait controla eventual atraso antes do custo por segundo.
+// Starts a continuous drain using exactly the same tick as the sword charge.
+// initialCost is charged once; holdWait controls any delay before the per-second cost.
 export function startExternalHold(st: StaminaState, initialCost: number, holdWait = 0): void {
   if (st.boost || st.poe > 0) return;
   if (initialCost > 0) spend(st, initialCost);
@@ -139,8 +139,8 @@ export function stopExternalHold(st: StaminaState): void {
   st.holdWait = 0;
 }
 
-// Chamado a cada frame com o tempo decorrido. Regenera apos o atraso.
-// Tambem confirma um carregamento que durou o bastante sem virar golpe.
+// Called every frame with the elapsed time. Regenerates after the delay.
+// Also confirms a charge that lasted long enough without becoming a hit.
 export function tick(st: StaminaState, dt: number): void {
   st.clock += dt;
   if (st.boost) {
@@ -170,20 +170,20 @@ export function tick(st: StaminaState, dt: number): void {
     if (st.holdWait > 0) st.holdWait = Math.max(0, st.holdWait - dt);
     else spend(st, (cfg.cost.chargeHold * dt) / HOLD_INTERVAL);
   }
-  // Enquanto qualquer botão/ação mantiver um hold ativo, não inicia regeneração,
-  // inclusive durante o atraso inicial do arco/estilingue ou da espada.
+  // While any button/action keeps a hold active, regeneration does not start,
+  // including during the initial delay of the bow/slingshot or the sword.
   if (!st.holding && st.idle >= cfg.regenDelay && st.current < st.capacity) {
     const perSecond = SEGMENTS_MAX / Math.max(0.1, cfg.regenSeconds);
     st.current = Math.min(st.capacity, st.current + perSecond * dt);
   }
-  if (st.locked && st.current >= st.capacity) st.locked = false;   // cheia de novo: libera
+  if (st.locked && st.current >= st.capacity) st.locked = false;   // full again: unlocks
 
 }
 
-// Cobra uma acao. Regra: a mesma acao so e cobrada de novo depois do cooldown;
-// uma acao diferente da ultima cobrada ignora o cooldown e e cobrada na hora.
-// Retorna false quando a cobranca foi ignorada (repeticao dentro do cooldown).
-// Ataque basico nao usa o cooldown: cada golpe (cada entrada em BasicAttack) e cobrado.
+// Charges an action. Rule: the same action is only charged again after the cooldown;
+// a different action from the last charged one ignores the cooldown and is charged right away.
+// Returns false when the charge was ignored (repeat within the cooldown).
+// The basic attack does not use the cooldown: each hit (each entry into BasicAttack) is charged.
 function charge(st: StaminaState, action: Action): boolean {
   const repeat = action === st.lastAction && action !== "attack" && action !== "dodge";
   if (repeat && st.clock - st.lastChargeAt < cfg.cooldown) {
@@ -196,38 +196,38 @@ function charge(st: StaminaState, action: Action): boolean {
   return true;
 }
 
-// Esquiva: ignora a segunda visao da mesma esquiva (comportamento e animacao).
+// Dodge: ignores the second view of the same dodge (behaviour and animation).
 function dodgeCharge(st: StaminaState): void {
   if (st.clock - st.lastDodgeAt < DODGE_DEDUPE) return;
   charge(st, "dodge");
 }
 
-// Nova esquiva vista pela animacao (SideStep repetido sem mudar o comportamento).
+// New dodge seen through the animation (SideStep repeated without a behaviour change).
 export function dodgeAgain(st: StaminaState): void {
   if (st.boost || (st.locked && st.poe <= 0)) return;
   dodgeCharge(st);
 }
 
-// v1.2.0: Deku Stick e martelo cobram por golpe (main.ts), nao na entrada de BasicAttack.
-// Com esta flag ligada, a entrada em BasicAttack nao cobra nada; a espada segue igual.
+// Deku Stick and hammer are charged per hit (main.ts), not on entry into BasicAttack.
+// With this flag on, entering BasicAttack charges nothing; the sword stays the same.
 let perHitWeapon = false;
 export function setPerHitWeapon(value: boolean): void {
   perHitWeapon = value;
 }
 
-// Chamado quando o Link entra num comportamento.
-// Comportamentos que nao sao acoes (esperar, andar, etc.) nao mudam a ultima acao cobrada.
+// Called when Link enters a behaviour.
+// Behaviours that are not actions (waiting, walking, etc.) do not change the last charged action.
 export function onEnter(st: StaminaState, behaviour: string): void {
   if (st.boost) { st.current = st.capacity; return; }
   if (behaviour !== "Charge" && st.holdSource === "charge") {
     st.holding = false; st.holdSource = null; st.holdWait = 0;
-  }   // encerra somente o charge da espada; cargas externas têm ciclo próprio
+  }   // ends only the sword charge; external charges have their own cycle
   if (st.locked && st.poe <= 0 && ACTIONS.has(behaviour)) {
     return;
   }
   switch (behaviour) {
     case "Charge":
-      // Postura de golpe ou carregamento de verdade: so cobra se nao virar golpe (tick).
+      // Hit stance or real charge: only charged if it does not turn into a hit (tick).
       if (st.chargeStart === null) st.chargeStart = st.clock;
       break;
     case "Rolling":
@@ -237,9 +237,9 @@ export function onEnter(st: StaminaState, behaviour: string): void {
       dodgeCharge(st);
       break;
     case "BasicAttack":
-      // Um golpe que veio logo depois de Charge e um so golpe: cobra apenas o ataque.
+      // A hit that comes right after Charge is a single hit: only the attack is charged.
       st.chargeStart = null;
-      if (perHitWeapon) break;   // Deku/martelo: a cobranca e por golpe (main.ts)
+      if (perHitWeapon) break;   // Deku/hammer: the charge is per hit (main.ts)
       charge(st, "attack");
       break;
     case "Jump":
@@ -247,7 +247,7 @@ export function onEnter(st: StaminaState, behaviour: string): void {
       if (charge(st, "jump")) st.jumpPaid = cfg.cost.jump;
       break;
     case "JumpAttack":
-      // o pulo ja foi pago: devolve e cobra o ataque de pulo
+      // the jump was already paid: refund it and charge the jump attack
       st.chargeStart = null;
       if (charge(st, "jumpAttack")) {
         st.current = Math.min(st.capacity, st.current + st.jumpPaid);
@@ -263,7 +263,7 @@ export function onEnter(st: StaminaState, behaviour: string): void {
   }
 }
 
-// Inicia o timer do Poe (reinicia se ja estiver rodando).
+// Starts the Poe timer (restarts it if already running).
 export function startPoe(st: StaminaState): void {
   if (st.boost) return;
   st.poe = POE_SECONDS;

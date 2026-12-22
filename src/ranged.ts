@@ -1,31 +1,31 @@
-// Mira de arco e estilingue ligada ao ESTADO DO LINK (nome do corpo na animacao),
-// nunca ao botao pressionado. Assim funciona com qualquer perfil de controle.
+// Bow and slingshot aiming is tied to LINK'S STATE (the body name in the animation),
+// never to the pressed button. This way it works with any control profile.
 //
-// Regras (definidas pelo Elias):
-// - Cada tiro custa 1 segmento.
-// - Segurar a mira com a corda puxada: ao completar RANGED_HOLD_DELAY segundos no
-//   estado de mira, cobra 1 e drena 1 segmento/s ate sair do estado de mira.
-// - Se o tiro acontece antes disso, a cobranca do tiro e a unica (1).
-// - Uma mira que termina sem tiro e antes do atraso nao cobra nada.
-// - Um tiro so e cobrado uma vez: se a sessao ja pagou (mira longa), o tiro nao cobra de novo.
+// Rules (set by the project owner):
+// - Each shot costs 1 segment.
+// - Holding the aim with the string drawn: after RANGED_HOLD_DELAY seconds in the
+//   aim state, charge 1 and drain 1 segment/s until leaving the aim state.
+// - If the shot happens before that, the shot charge is the only one (1).
+// - An aim that ends without a shot before the delay charges nothing.
+// - A shot is charged only once: if the session already paid (long aim), the shot does not charge again.
 //
-// Este modulo nao importa nada do Longshot: so decide e devolve eventos. O main.ts aplica os custos.
+// This module imports nothing from Longshot: it only decides and returns events. main.ts applies the costs.
 
 const RANGED_HOLD_DELAY = 0.6;
 
 export type RangedEvent =
-  | { type: "hold-start" }                          // 0,6 s de mira: cobra 1 e comeca a drenar
-  | { type: "shot"; charged: boolean }               // tiro; charged=true quando precisa cobrar 1 agora
+  | { type: "hold-start" }                          // 0.6 s of aim: charge 1 and start draining
+  | { type: "shot"; charged: boolean }               // shot; charged=true when 1 must be charged now
   | { type: "drain-stop" };
 
 export interface RangedSets {
-  readonly charge: readonly string[];   // nomes de corpo que representam "mirando com a corda puxada"
-  readonly shoot: readonly string[];    // nomes de corpo do disparo
-  // v1.4.0: corpos que mantem a mira viva enquanto o Link anda mirando (LockOnMove).
-  // Sem eles, andar com a mira cancelava a sessao e a cobranca comecava de novo.
+  readonly charge: readonly string[];   // body names that represent "aiming with the string drawn"
+  readonly shoot: readonly string[];    // body names of the shot
+  // v1.4.0: bodies that keep the aim alive while Link walks while aiming (LockOnMove).
+  // Without them, walking while aiming cancelled the session and the charge started again.
   readonly aimMove?: readonly string[];
-  // v1.4.2: corpos de desvio e pulo feitos mirando (SideStep, Jump...). Mantem a sessao e a drenagem
-  // viva, mas nunca inicia uma sessao: o custo do desvio/pulo e cobrado pelo motor de estamina.
+  // v1.4.2: dodge and jump bodies performed while aiming (SideStep, Jump...). Keeps the session and the drain
+  // alive, but never starts a session: the dodge/jump cost is charged by the stamina engine.
   readonly sustain?: readonly string[];
 }
 
@@ -41,7 +41,7 @@ export class RangedTracker {
     return this.draining;
   }
 
-  // Zera o estado (ex.: fora de jogo, Poe ou boost). Nao gera eventos.
+  // Resets the state (e.g. out of play, Poe or boost). Emits no events.
   reset(): void {
     this.lastBody = "";
     this.sessionStart = null;
@@ -49,7 +49,7 @@ export class RangedTracker {
     this.draining = false;
   }
 
-  // Recebe o corpo atual a cada frame com o tempo do jogo. Devolve os eventos desta atualizacao.
+  // Receives the current body every frame with the game time. Returns this update's events.
   update(t: number, body: string): RangedEvent[] {
     const out: RangedEvent[] = [];
     const aimMove = this.sets.aimMove ?? [];
@@ -63,24 +63,24 @@ export class RangedTracker {
     const isShoot = this.sets.shoot.includes(body);
     this.lastBody = body;
 
-    // Sessao so comeca com o corpo de carregar (BowCharge/SlingshotCharge). LockOnMove sozinho
-    // (mira da espada andando, ou so travar o alvo) nunca inicia sessao: v1.5.9 cobrava aqui.
+    // A session only starts with the charge body (BowCharge/SlingshotCharge). LockOnMove alone
+    // (sword aim while walking, or just locking on) never starts a session: v1.5.9 charged here.
     if (entered && isCharge && this.sessionStart === null) {
       this.sessionStart = t;
       this.paid = false;
     }
 
-    // Mira segurada: ao completar o atraso, cobra 1 uma vez e comeca a drenagem.
+    // Held aim: when the delay completes, charge 1 once and start the drain.
     if ((isCharge || isAimMove || isSustain) && this.sessionStart !== null && !this.paid && t - this.sessionStart >= RANGED_HOLD_DELAY) {
       this.paid = true;
       this.draining = true;
       out.push({ type: "hold-start" });
     }
 
-    // Tiro: entrada no estado de disparo.
+    // Shot: entering the shot state.
     if (entered && isShoot) {
       if (this.sessionStart !== null) {
-        // Tiro de uma sessao de mira.
+        // Shot from an aim session.
         out.push({ type: "shot", charged: !this.paid });
         if (this.draining) {
           this.draining = false;
@@ -89,12 +89,12 @@ export class RangedTracker {
         this.sessionStart = null;
         this.paid = false;
       } else {
-        // Tiro sem sessao de mira registrada: cobra 1 (uma vez, no tiro).
+        // Shot with no recorded aim session: charge 1 (once, on the shot).
         out.push({ type: "shot", charged: true });
       }
     }
 
-    // Saiu da mira sem atirar: cancela. Nao cobra nada alem do que ja foi pago.
+    // Left the aim without shooting: cancel. Charges nothing beyond what was already paid.
     if (entered && wasCharge && !isCharge && !isAimMove && !isSustain && !isShoot) {
       if (this.draining) {
         this.draining = false;
@@ -108,10 +108,10 @@ export class RangedTracker {
   }
 }
 
-// Conjuntos de nomes de corpo usados pelo mod.
-// Arco e estilingue usam um tracker compartilhado. O estilingue apresenta os mesmos
-// corpos do arco (BowCharge, BowShoot, LockOnMove); nomes proprios do estilingue nunca apareceram.
-// Dois trackers sobre os mesmos corpos cobravam duas vezes. As regras sao iguais para os dois.
+// Body name sets used by the mod.
+// Bow and slingshot share one tracker. The slingshot shows the same
+// bodies as the bow (BowCharge, BowShoot, LockOnMove); slingshot-specific names never appeared.
+// Two trackers on the same bodies charged twice. The rules are the same for both.
 export const BOW_SETS: RangedSets = {
   charge: ["BowCharge", "SlingshotCharge", "SlingShotCharge"],
   shoot: ["BowShoot", "SlingshotShoot", "SlingShotShoot"],

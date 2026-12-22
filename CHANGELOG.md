@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.4
+- Comentários do código traduzidos para inglês (sem mudança de lógica).
+
 ## 1.7.3
 - Sons novos (sem copyright): exaustão, alarme crítico, Poe e estamina cheia (WAV, formato exigido pela API de áudio).
 - Alarme crítico igualado ao volume do estamina cheio; exaustão +1 dB.
