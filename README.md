@@ -19,7 +19,7 @@ For manual installation, extract the ZIP and copy the `local~rmx-stamina` folder
 
 ### Sounds
 
-This repository does not include the game's sound files (`sounds/*.wav`), because they belong to the game. To use the audio alerts, copy the `sounds` folder into the mod folder next to `mod.toml`.
+The alert sounds in `sounds/` are free sound effects without copyright, converted to WAV for the Longshot audio API. They are included with the mod, so no extra files are needed.
 
 ## Features
 
@@ -53,6 +53,10 @@ The RMX-Stamina settings page in Longshot includes:
 - Boost color and optional custom HEX color.
 - Reward Boost activation.
 - Balance preset, stamina costs, and regeneration settings.
+
+## License
+
+MIT. See `LICENSE`.
 
 ## Updating or uninstalling
 

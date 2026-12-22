@@ -9,7 +9,7 @@ runtime = "js"
 entry = "src/main.ts"
 permissions = ["ui.hud", "state.read", "state.write", "storage", "actors.read", "actors.animate", "audio", "input.write", "items.read"]
 multiplayer = "all"
-license = "UNLICENSED"
+license = "MIT"
 
 [game]
 builds = ["*"]
